@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Mini Dash Game</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; }
+    canvas { display: block; margin: auto; background: #222; }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let mode = "cube"; // "cube" or "ship"
+let gravity = 0.6;
+let velocity = 0;
+let player = { x: 100, y: 300, size: 30 };
+
+let spikesPassed = 0;
+let sawsPassed = 0;
+
+let obstacles = [];
+let frame = 0;
+let gameOver = false;
+let win = false;
+
+// Controls
+document.addEventListener("keydown", e => {
+  if (mode === "cube" && e.code === "Space" && player.y >= 300) {
+    velocity = -12;
+  }
+});
+
+// Ship control (hold to go up)
+let holding = false;
+document.addEventListener("mousedown", () => holding = true);
+document.addEventListener("mouseup", () => holding = false);
+
+function spawnObstacle() {
+  if (mode === "cube" && spikesPassed < 17) {
+    obstacles.push({ x: 800, type: "spike" });
+  } else if (mode === "ship" && sawsPassed < 14) {
+    obstacles.push({ x: 800, type: "saw", y: Math.random() * 300 + 50 });
+  }
+}
+
+function update() {
+  if (gameOver || win) return;
+
+  frame++;
+
+  // Spawn timing
+  if (frame % 90 === 0) spawnObstacle();
+
+  // Player physics
+  if (mode === "cube") {
+    velocity += gravity;
+    player.y += velocity;
+
+    if (player.y > 300) {
+      player.y = 300;
+      velocity = 0;
+    }
+  } else {
+    if (holding) velocity -= 0.5;
+    else velocity += 0.5;
+
+    velocity *= 0.98;
+    player.y += velocity;
+
+    // boundaries
+    if (player.y < 0) player.y = 0;
+    if (player.y > 370) player.y = 370;
+  }
+
+  // Obstacles
+  for (let i = 0; i < obstacles.length; i++) {
+    let o = obstacles[i];
+    o.x -= 5;
+
+    // Collision
+    if (o.type === "spike") {
+      if (player.x < o.x + 20 &&
+          player.x + player.size > o.x &&
+          player.y + player.size > 320) {
+        gameOver = true;
+      }
+
+      if (o.x < 0) {
+        spikesPassed++;
+        obstacles.splice(i, 1);
+        i--;
+      }
+    }
+
+    if (o.type === "saw") {
+      if (player.x < o.x + 30 &&
+          player.x + player.size > o.x &&
+          player.y < o.y + 30 &&
+          player.y + player.size > o.y) {
+        gameOver = true;
+      }
+
+      if (o.x < 0) {
+        sawsPassed++;
+        obstacles.splice(i, 1);
+        i--;
+      }
+    }
+  }
+
+  // Transition
+  if (spikesPassed >= 17 && mode === "cube") {
+    mode = "ship";
+    velocity = 0;
+    obstacles = [];
+  }
+
+  // Win
+  if (sawsPassed >= 14) {
+    win = true;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Player
+  ctx.fillStyle = "lime";
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+
+  // Obstacles
+  ctx.fillStyle = "red";
+  obstacles.forEach(o => {
+    if (o.type === "spike") {
+      ctx.beginPath();
+      ctx.moveTo(o.x, 350);
+      ctx.lineTo(o.x + 20, 350);
+      ctx.lineTo(o.x + 10, 320);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // Ground
+  if (mode === "cube") {
+    ctx.fillStyle = "#555";
+    ctx.fillRect(0, 350, 800, 50);
+  }
+
+  // Text
+  ctx.fillStyle = "white";
+  ctx.fillText("Mode: " + mode, 10, 20);
+
+  if (gameOver) {
+    ctx.fillText("GAME OVER", 350, 200);
+  }
+
+  if (win) {
+    ctx.fillText("YOU WIN!", 350, 200);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
